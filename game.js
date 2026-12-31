@@ -30,15 +30,70 @@
   const MAX_UM = 120;
   const STORAGE_KEY = "granary_micrometer_best_v1";
 
+  // Level definitions as structured data
+  const LEVELS = [
+    {
+      name: "Silo One",
+      tolerance: 8,
+      start: { x: 90, y: 176 },
+      exit: { x: 870, y: 152, w: 54, h: 52 },
+      platforms: [
+        { x: 48, y: 204, w: 220, h: 18 },
+        { x: 640, y: 204, w: 278, h: 18 }
+      ],
+      bridges: [
+        { x: 268, y: 204, w: 372, h: 16, targetUm: 64 }
+      ],
+      targets: [
+        { x: 454, y: 164, targetUm: 64, label: "64µm" }
+      ],
+      barriers: [
+        { x: 560, y: 120, w: 18, h: 84, maxGapUm: 72 }
+      ],
+      hoppers: [
+        { x: 76, y: 112, w: 46, h: 48 }
+      ]
+    },
+    {
+      name: "Twin Span",
+      tolerance: 6,
+      start: { x: 76, y: 176 },
+      exit: { x: 878, y: 152, w: 54, h: 52 },
+      platforms: [
+        { x: 36, y: 204, w: 170, h: 18 },
+        { x: 430, y: 204, w: 120, h: 18 },
+        { x: 740, y: 204, w: 190, h: 18 }
+      ],
+      bridges: [
+        { x: 206, y: 204, w: 224, h: 16, targetUm: 52 },
+        { x: 550, y: 204, w: 190, h: 16, targetUm: 88 }
+      ],
+      targets: [
+        { x: 318, y: 164, targetUm: 52, label: "52µm" },
+        { x: 645, y: 164, targetUm: 88, label: "88µm" }
+      ],
+      barriers: [
+        { x: 412, y: 120, w: 18, h: 84, maxGapUm: 60 },
+        { x: 722, y: 120, w: 18, h: 84, maxGapUm: 96 }
+      ],
+      hoppers: [
+        { x: 64, y: 112, w: 46, h: 48 },
+        { x: 467, y: 112, w: 46, h: 48 }
+      ]
+    }
+  ];
+
   const state = {
-    mode: "title", // title | playing | paused | gameover
-    dial: 70,
+    mode: "menu", // menu | ready | rolling | paused | complete | failed
+    levelIndex: 0,
+    dial: 64,
     selectedDial: 1, // 0: Coarse, 1: Medium, 2: Fine
     score: 0,
     best: 0,
     combo: 0,
     lives: 3,
     level: 1,
+    marble: null,
     pods: [],
     particles: [],
     stars: [],
@@ -52,6 +107,16 @@
     lastTime: 0,
     pulse: 0
   };
+
+  function currentLevel() {
+    return LEVELS[state.levelIndex % LEVELS.length];
+  }
+
+  function resetMarble() {
+    const lvl = currentLevel();
+    state.marble = { x: lvl.start.x, y: lvl.start.y, vx: 0, r: 12 };
+  }
+  resetMarble();
 
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEY));
@@ -171,40 +236,44 @@
 
   function startGame() {
     ensureAudio();
-    state.mode = "playing";
+    state.levelIndex = 0;
+    state.mode = "ready";
     state.score = 0;
     state.combo = 0;
     state.lives = 3;
     state.level = 1;
-    state.dial = 70;
+    state.dial = currentLevel().targets[0].targetUm;
     state.pods = [];
     state.particles = [];
     state.spawnTimer = 0.45;
     state.feedback = null;
     state.shake = 0;
+    resetMarble();
     updateActionLabel();
     playTone(520, 0.14, "sine", 0.08);
   }
 
   function resetGame() {
-    state.mode = "title";
+    state.mode = "menu";
+    state.levelIndex = 0;
     state.score = 0;
     state.combo = 0;
     state.lives = 3;
     state.level = 1;
-    state.dial = 70;
+    state.dial = 64;
     state.pods = [];
     state.particles = [];
     state.feedback = null;
+    resetMarble();
     updateActionLabel();
   }
 
   function togglePause() {
-    if (state.mode === "playing") {
+    if (state.mode === "rolling" || state.mode === "ready") {
       state.mode = "paused";
       updateActionLabel();
     } else if (state.mode === "paused") {
-      state.mode = "playing";
+      state.mode = state.marble && state.marble.vx > 0 ? "rolling" : "ready";
       updateActionLabel();
     }
   }
@@ -218,7 +287,7 @@
     playTone(150, 0.22, "sawtooth", 0.075);
 
     if (state.lives <= 0) {
-      state.mode = "gameover";
+      state.mode = "failed";
       if (state.score > state.best) {
         state.best = state.score;
         try {
@@ -228,60 +297,36 @@
         }
       }
       updateActionLabel();
+    } else {
+      resetMarble();
+      state.mode = "ready";
     }
   }
 
   function lockMeasurement() {
-    if (state.mode === "title" || state.mode === "gameover") {
+    if (state.mode === "menu" || state.mode === "failed") {
       startGame();
+      return;
+    }
+    if (state.mode === "complete") {
+      state.levelIndex = (state.levelIndex + 1) % LEVELS.length;
+      state.level = state.levelIndex + 1;
+      state.mode = "ready";
+      state.feedback = null;
+      resetMarble();
+      updateActionLabel();
       return;
     }
     if (state.mode === "paused") {
       togglePause();
       return;
     }
-
-    // Find closest unresolved pod inside or near gate
-    let candidate = null;
-    let bestDist = Infinity;
-    for (const pod of state.pods) {
-      if (pod.resolved) continue;
-      const dist = Math.abs(pod.x - GATE_X);
-      if (dist <= GATE_HALF + 32 && dist < bestDist) {
-        candidate = pod;
-        bestDist = dist;
-      }
-    }
-
-    if (!candidate) {
-      state.shake = 4;
-      setFeedback("NO POD IN GATE", "#ffd166");
-      playTone(210, 0.09, "square", 0.04);
+    if (state.mode === "ready") {
+      state.mode = "rolling";
+      state.marble.vx = 170 + state.levelIndex * 22;
+      setFeedback("MARBLE RELEASED", "#7be0ff");
+      playTone(460, 0.1, "sine", 0.07);
       return;
-    }
-
-    candidate.resolved = true;
-    const diff = Math.abs(state.dial - candidate.targetUm);
-
-    if (diff <= 3) {
-      state.combo += 1;
-      const pts = 100 * Math.min(state.combo, 8);
-      state.score += pts;
-      state.level = 1 + Math.floor(state.score / 800);
-      setFeedback(`PERFECT +${pts} (${diff}µm)`, "#7be0ff");
-      emitParticles(candidate.x, candidate.y, "#7be0ff", 22);
-      playTone(660, 0.12, "sine", 0.08);
-      setTimeout(() => playTone(880, 0.16, "sine", 0.06), 60);
-    } else if (diff <= 8) {
-      state.combo = 0;
-      const pts = 50;
-      state.score += pts;
-      state.level = 1 + Math.floor(state.score / 800);
-      setFeedback(`GOOD +${pts} (${diff}µm)`, "#ffd166");
-      emitParticles(candidate.x, candidate.y, "#ffd166", 12);
-      playTone(480, 0.12, "triangle", 0.07);
-    } else {
-      handleDamage(`OFF BY ${diff}µm`, candidate.x, candidate.y);
     }
   }
 
@@ -394,26 +439,40 @@
       if (p.life <= 0) state.particles.splice(i, 1);
     }
 
-    if (state.mode !== "playing") return;
+    if (state.mode !== "rolling") return;
 
-    state.spawnTimer -= dt;
-    if (state.spawnTimer <= 0) {
-      spawnPod();
-      const interval = Math.max(1.25, 2.55 - state.level * 0.14);
-      state.spawnTimer = interval;
+    const lvl = currentLevel();
+    const m = state.marble;
+    m.x += m.vx * dt;
+
+    // Check bridges against dial calibration + tolerance
+    for (const b of lvl.bridges) {
+      if (m.x >= b.x && m.x <= b.x + b.w) {
+        const diff = Math.abs(state.dial - b.targetUm);
+        if (diff > lvl.tolerance) {
+          handleDamage(`BRIDGE OFF (${diff}µm)`, m.x, m.y);
+          return;
+        }
+      }
     }
 
-    for (let i = state.pods.length - 1; i >= 0; i--) {
-      const pod = state.pods[i];
-      pod.x += pod.speed * dt;
-      pod.wobble += dt * 3;
-      if (pod.resolved) {
-        pod.alpha -= dt * 3.2;
-        if (pod.alpha <= 0) state.pods.splice(i, 1);
-      } else if (pod.x > GATE_X + GATE_HALF + 40) {
-        pod.resolved = true;
-        handleDamage("MISSED POD", GATE_X + GATE_HALF, pod.y);
+    // Check exit
+    if (m.x >= lvl.exit.x + lvl.exit.w / 2) {
+      state.combo += 1;
+      state.score += 150 * Math.min(state.combo, 6);
+      if (state.score > state.best) {
+        state.best = state.score;
+        try {
+          localStorage.setItem(STORAGE_KEY, String(state.best));
+        } catch (_) {
+          // Ignore storage errors
+        }
       }
+      emitParticles(m.x, m.y, "#7be0ff", 24);
+      playTone(660, 0.14, "sine", 0.08);
+      setTimeout(() => playTone(880, 0.18, "sine", 0.07), 70);
+      state.mode = "complete";
+      updateActionLabel();
     }
   }
 
@@ -733,8 +792,83 @@
     ctx.restore();
   }
 
+  function drawLevel() {
+    const lvl = currentLevel();
+
+    // Platforms
+    ctx.fillStyle = "#2b305d";
+    ctx.strokeStyle = "rgba(164, 148, 255, 0.5)";
+    ctx.lineWidth = 2;
+    for (const p of lvl.platforms) {
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+    }
+
+    // Bridges (glow cyan when dial matches target within tolerance)
+    for (const b of lvl.bridges) {
+      const ok = Math.abs(state.dial - b.targetUm) <= lvl.tolerance;
+      ctx.fillStyle = ok ? "rgba(123, 224, 255, 0.65)" : "rgba(255, 93, 143, 0.35)";
+      ctx.strokeStyle = ok ? "#7be0ff" : "#ff5d8f";
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+    }
+
+    // Hoppers
+    for (const h of lvl.hoppers) {
+      ctx.fillStyle = "#22244a";
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.55)";
+      ctx.beginPath();
+      ctx.moveTo(h.x, h.y);
+      ctx.lineTo(h.x + h.w, h.y);
+      ctx.lineTo(h.x + h.w - 10, h.y + h.h);
+      ctx.lineTo(h.x + 10, h.y + h.h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Targets
+    for (const t of lvl.targets) {
+      const ok = Math.abs(state.dial - t.targetUm) <= lvl.tolerance;
+      ctx.fillStyle = ok ? "#7be0ff" : "#ffd166";
+      ctx.font = "bold 14px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(t.label, t.x, t.y);
+    }
+
+    // Barriers
+    for (const bar of lvl.barriers) {
+      ctx.fillStyle = "rgba(255, 93, 143, 0.28)";
+      ctx.strokeStyle = "#ff5d8f";
+      ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+      ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
+    }
+
+    // Exit gate
+    ctx.fillStyle = "rgba(123, 224, 255, 0.18)";
+    ctx.strokeStyle = "#7be0ff";
+    ctx.fillRect(lvl.exit.x, lvl.exit.y, lvl.exit.w, lvl.exit.h);
+    ctx.strokeRect(lvl.exit.x, lvl.exit.y, lvl.exit.w, lvl.exit.h);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 11px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("EXIT", lvl.exit.x + lvl.exit.w / 2, lvl.exit.y + lvl.exit.h / 2 + 4);
+
+    // Marble
+    if (state.marble) {
+      const m = state.marble;
+      const g = ctx.createRadialGradient(m.x - 4, m.y - 4, 2, m.x, m.y, m.r);
+      g.addColorStop(0, "#fff5cc");
+      g.addColorStop(1, "#ffd166");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawOverlay() {
-    if (state.mode === "playing") return;
+    if (state.mode === "rolling" || state.mode === "ready") return;
 
     ctx.save();
     ctx.fillStyle = "rgba(7, 10, 28, 0.62)";
@@ -743,24 +877,34 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
-    if (state.mode === "title") {
+    if (state.mode === "menu") {
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 40px ui-monospace, monospace";
       ctx.fillText("GRANARY MICROMETER", W / 2, H / 2 - 36);
       ctx.fillStyle = "#c6beff";
       ctx.font = "18px system-ui, sans-serif";
-      ctx.fillText("Calibrate the dial to each space-grain pod, then lock it in the gate.", W / 2, H / 2 + 12);
+      ctx.fillText("Calibrate the dial to each bridge target, then release the marble.", W / 2, H / 2 + 12);
       ctx.fillStyle = "#7be0ff";
       ctx.font = "bold 17px ui-monospace, monospace";
-      ctx.fillText("Tap START or press SPACE", W / 2, H / 2 + 54);
+      ctx.fillText("Tap Release Marble or press SPACE", W / 2, H / 2 + 54);
     } else if (state.mode === "paused") {
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 36px ui-monospace, monospace";
       ctx.fillText("PAUSED", W / 2, H / 2 - 12);
       ctx.fillStyle = "#c6beff";
       ctx.font = "17px system-ui, sans-serif";
-      ctx.fillText("Tap RESUME or press P", W / 2, H / 2 + 26);
-    } else if (state.mode === "gameover") {
+      ctx.fillText("Tap Pause or press P to resume", W / 2, H / 2 + 26);
+    } else if (state.mode === "complete") {
+      ctx.fillStyle = "#7be0ff";
+      ctx.font = "bold 38px ui-monospace, monospace";
+      ctx.fillText("LEVEL COMPLETE", W / 2, H / 2 - 34);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 20px ui-monospace, monospace";
+      ctx.fillText(`SCORE ${state.score}  •  BEST ${state.best}`, W / 2, H / 2 + 10);
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "bold 17px ui-monospace, monospace";
+      ctx.fillText("Tap Release Marble or SPACE for Next Level", W / 2, H / 2 + 50);
+    } else if (state.mode === "failed") {
       ctx.fillStyle = "#ff5d8f";
       ctx.font = "bold 38px ui-monospace, monospace";
       ctx.fillText("SEALS BREACHED", W / 2, H / 2 - 38);
@@ -769,7 +913,7 @@
       ctx.fillText(`SCORE ${state.score}  •  BEST ${state.best}`, W / 2, H / 2 + 8);
       ctx.fillStyle = "#7be0ff";
       ctx.font = "bold 17px ui-monospace, monospace";
-      ctx.fillText("Tap RETRY or press SPACE", W / 2, H / 2 + 50);
+      ctx.fillText("Tap Restart or press SPACE", W / 2, H / 2 + 50);
     }
     ctx.restore();
   }
@@ -783,7 +927,7 @@
     }
 
     drawBackground();
-    drawPods();
+    drawLevel();
     drawMicrometerJaws();
     drawParticles();
     drawDialDrum();
