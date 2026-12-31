@@ -106,6 +106,33 @@
       hoppers: [
         { x: 472, y: 204, w: 56, h: 52 }
       ]
+    },
+    {
+      name: "Twin Augers",
+      tolerance: 5,
+      start: { x: 76, y: 176 },
+      exit: { x: 878, y: 152, w: 54, h: 52 },
+      platforms: [
+        { x: 36, y: 204, w: 180, h: 18 },
+        { x: 370, y: 204, w: 210, h: 18 },
+        { x: 730, y: 204, w: 200, h: 18 }
+      ],
+      bridges: [
+        { x: 216, y: 204, w: 154, h: 16, targetUm: 48 },
+        { x: 580, y: 204, w: 150, h: 16, targetUm: 92 }
+      ],
+      targets: [
+        { x: 293, y: 164, targetUm: 48, label: "48µm" },
+        { x: 655, y: 164, targetUm: 92, label: "92µm" }
+      ],
+      barriers: [
+        { x: 352, y: 120, w: 18, h: 84, maxGapUm: 56, phase: 0 }, // red
+        { x: 712, y: 120, w: 18, h: 84, maxGapUm: 100, phase: 1 } // amber
+      ],
+      hoppers: [
+        { x: 405, y: 204, w: 52, h: 50 },
+        { x: 505, y: 204, w: 52, h: 50 }
+      ]
     }
   ];
 
