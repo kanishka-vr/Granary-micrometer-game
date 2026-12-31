@@ -18,27 +18,28 @@
     </section>
 
     <section class="controls" aria-label="Game controls">
-      <div class="dial-buttons">
-        <button type="button" class="btn btn-dial" id="btnDialDownFast" aria-label="Decrease dial fast">−10</button>
-        <button type="button" class="btn btn-dial" id="btnDialDown" aria-label="Decrease dial">−2</button>
-        <button type="button" class="btn btn-lock" id="btnAction" aria-label="Lock measurement or start">START</button>
-        <button type="button" class="btn btn-dial" id="btnDialUp" aria-label="Increase dial">+2</button>
-        <button type="button" class="btn btn-dial" id="btnDialUpFast" aria-label="Increase dial fast">+10</button>
+      <div class="control-row">
+        <button type="button" class="btn btn-round btn-dial" id="btnLeftDial">Left Dial</button>
+        <button type="button" class="btn btn-round btn-dial" id="btnRightDial">Right Dial</button>
+        <button type="button" class="btn btn-round btn-select" id="btnNextDial">Next Dial</button>
+        <button type="button" class="btn btn-round btn-lock" id="btnReleaseMarble">Release Marble</button>
       </div>
-      <div class="utility-buttons">
-        <button type="button" class="btn btn-util" id="btnPause">Pause</button>
-        <button type="button" class="btn btn-util" id="btnReset">Reset</button>
-        <button type="button" class="btn btn-util" id="btnMute">Sound: On</button>
+      <div class="control-row control-row-util">
+        <button type="button" class="btn btn-round btn-util" id="btnPause">Pause</button>
+        <button type="button" class="btn btn-round btn-util" id="btnSound">Sound On</button>
+        <button type="button" class="btn btn-round btn-util" id="btnRestart">Restart</button>
+        <button type="button" class="btn btn-round btn-util" id="btnMenu">Menu</button>
       </div>
     </section>
 
     <section class="instructions" aria-label="Instructions">
       <h2>How to Play</h2>
       <ul>
-        <li><strong>Aim the Dial:</strong> Match the micrometer jaw gap (<code>µm</code>) to the incoming space-grain pod size shown in the scan ring.</li>
-        <li><strong>Rotate:</strong> Use <code>← / →</code> or <code>A / D</code> (hold <code>Shift</code> for fine steps), scroll the mouse wheel, drag on the canvas, or tap the <code>− / +</code> buttons.</li>
-        <li><strong>Measure:</strong> Press <code>Space</code> or tap <strong>LOCK</strong> when the pod enters the central gate zone.</li>
-        <li><strong>Score:</strong> Within <code>±3 µm</code> is a <em>PERFECT</em> lock (+100 × combo). Within <code>±8 µm</code> is <em>GOOD</em> (+50). Missing or letting a pod pass costs 1 seal (3 seals total).</li>
+        <li><strong>Dial Selection:</strong> Press <strong>Next Dial</strong> (or <code>Tab</code>) to cycle between the <em>Coarse</em> (<code>±10 µm</code>), <em>Medium</em> (<code>±4 µm</code>), and <em>Fine</em> (<code>±1 µm</code>) micrometer dials.</li>
+        <li><strong>Calibration:</strong> Rotate the selected dial with <strong>Left Dial</strong> / <strong>Right Dial</strong> until the micrometer jaw gap (<code>µm</code>) matches the incoming grain pod size shown on the scan ring.</li>
+        <li><strong>Marble Release:</strong> Press <strong>Release Marble</strong> (or <code>Space</code>) when the pod aligns inside the central gate zone to fire a calibration lock. Within <code>±3 µm</code> scores <em>PERFECT</em> (+100 × combo); within <code>±8 µm</code> scores <em>GOOD</em> (+50).</li>
+        <li><strong>Barriers:</strong> The silo gate barriers protect the chute seals. A miscalibrated release or letting a pod slip past the barrier costs 1 seal (3 seals total).</li>
+        <li><strong>Keyboard Controls:</strong> <code>← / →</code> or <code>A / D</code> to turn the dial, <code>Shift</code> for fine stepping, <code>Tab</code> for Next Dial, <code>Space</code> or <code>Enter</code> to Release Marble, <code>P</code> to Pause, and <code>R</code> to Restart.</li>
       </ul>
     </section>
   </main>

@@ -4,14 +4,20 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
-  const btnDialDownFast = document.getElementById("btnDialDownFast");
-  const btnDialDown = document.getElementById("btnDialDown");
-  const btnAction = document.getElementById("btnAction");
-  const btnDialUp = document.getElementById("btnDialUp");
-  const btnDialUpFast = document.getElementById("btnDialUpFast");
+  const btnLeftDial = document.getElementById("btnLeftDial");
+  const btnRightDial = document.getElementById("btnRightDial");
+  const btnNextDial = document.getElementById("btnNextDial");
+  const btnReleaseMarble = document.getElementById("btnReleaseMarble");
   const btnPause = document.getElementById("btnPause");
-  const btnReset = document.getElementById("btnReset");
-  const btnMute = document.getElementById("btnMute");
+  const btnSound = document.getElementById("btnSound");
+  const btnRestart = document.getElementById("btnRestart");
+  const btnMenu = document.getElementById("btnMenu");
+
+  const DIAL_MODES = [
+    { label: "Coarse", step: 10 },
+    { label: "Medium", step: 4 },
+    { label: "Fine", step: 1 }
+  ];
 
   // Logical 16:9 coordinates
   const W = 960;
@@ -27,6 +33,7 @@
   const state = {
     mode: "title", // title | playing | paused | gameover
     dial: 70,
+    selectedDial: 1, // 0: Coarse, 1: Medium, 2: Fine
     score: 0,
     best: 0,
     combo: 0,
@@ -149,16 +156,17 @@
   }
 
   function updateActionLabel() {
-    if (state.mode === "title") {
-      btnAction.textContent = "START";
-    } else if (state.mode === "gameover") {
-      btnAction.textContent = "RETRY";
-    } else if (state.mode === "paused") {
-      btnAction.textContent = "RESUME";
-    } else {
-      btnAction.textContent = "LOCK";
-    }
     btnPause.textContent = state.mode === "paused" ? "Resume" : "Pause";
+    const dm = DIAL_MODES[state.selectedDial];
+    btnNextDial.textContent = `Next Dial (${dm.label})`;
+  }
+
+  function cycleDial() {
+    state.selectedDial = (state.selectedDial + 1) % DIAL_MODES.length;
+    updateActionLabel();
+    const dm = DIAL_MODES[state.selectedDial];
+    setFeedback(`DIAL: ${dm.label.toUpperCase()} (±${dm.step}µm)`, "#ffd166");
+    playTone(420 + state.selectedDial * 90, 0.06, "triangle", 0.05);
   }
 
   function startGame() {
@@ -278,17 +286,17 @@
   }
 
   // Controls
-  btnDialDownFast.addEventListener("click", () => adjustDial(-10));
-  btnDialDown.addEventListener("click", () => adjustDial(-2));
-  btnDialUp.addEventListener("click", () => adjustDial(2));
-  btnDialUpFast.addEventListener("click", () => adjustDial(10));
-  btnAction.addEventListener("click", lockMeasurement);
+  btnLeftDial.addEventListener("click", () => adjustDial(-DIAL_MODES[state.selectedDial].step));
+  btnRightDial.addEventListener("click", () => adjustDial(DIAL_MODES[state.selectedDial].step));
+  btnNextDial.addEventListener("click", cycleDial);
+  btnReleaseMarble.addEventListener("click", lockMeasurement);
   btnPause.addEventListener("click", togglePause);
-  btnReset.addEventListener("click", resetGame);
-  btnMute.addEventListener("click", () => {
+  btnSound.addEventListener("click", () => {
     state.muted = !state.muted;
-    btnMute.textContent = state.muted ? "Sound: Off" : "Sound: On";
+    btnSound.textContent = state.muted ? "Sound Off" : "Sound On";
   });
+  btnRestart.addEventListener("click", startGame);
+  btnMenu.addEventListener("click", resetGame);
 
   window.addEventListener("keydown", (e) => {
     if (e.code === "ArrowLeft" || e.code === "KeyA") {
@@ -302,10 +310,13 @@
     } else if (e.code === "Space" || e.code === "Enter") {
       lockMeasurement();
       e.preventDefault();
+    } else if (e.code === "Tab") {
+      cycleDial();
+      e.preventDefault();
     } else if (e.code === "KeyP") {
       togglePause();
     } else if (e.code === "KeyR") {
-      resetGame();
+      startGame();
     }
   });
 
