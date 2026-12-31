@@ -14,9 +14,9 @@
   const btnMenu = document.getElementById("btnMenu");
 
   const DIAL_MODES = [
-    { label: "Coarse", step: 10 },
-    { label: "Medium", step: 4 },
-    { label: "Fine", step: 1 }
+    { label: "Coarse", step: 1 },   // 0.10 on 0.00-10.00 scale
+    { label: "Medium", step: 1 },   // 0.10 on 0.00-10.00 scale
+    { label: "Fine", step: 0.1 }    // 0.01 on 0.00-10.00 scale
   ];
 
   // Logical 16:9 coordinates
@@ -167,7 +167,32 @@
   }
 
   function clampDial(v) {
-    return Math.max(MIN_UM, Math.min(MAX_UM, Math.round(v)));
+    return Math.max(MIN_UM, Math.min(MAX_UM, Math.round(v * 10) / 10));
+  }
+
+  function getDialPanelRects() {
+    const lvl = currentLevel();
+    const count = lvl.bridges.length;
+    const panelMargin = 20;
+    const gap = 16;
+    const totalW = W - panelMargin * 2 - gap * (count - 1);
+    const panelW = Math.min(360, totalW / count);
+    const startX = (W - (panelW * count + gap * (count - 1))) / 2;
+    const panelY = PANEL_TOP + 12;
+    const panelH = H - PANEL_TOP - 24;
+    const rects = [];
+    for (let i = 0; i < count; i++) {
+      rects.push({ x: startX + i * (panelW + gap), y: panelY, w: panelW, h: panelH, index: i });
+    }
+    return rects;
+  }
+
+  function selectDial(index) {
+    const count = currentLevel().bridges.length;
+    if (index < 0 || index >= count) return;
+    state.selectedDial = index;
+    updateActionLabel();
+    playTone(420 + index * 90, 0.05, "triangle", 0.04);
   }
 
   function adjustDial(delta) {
@@ -331,8 +356,8 @@
   }
 
   // Controls
-  btnLeftDial.addEventListener("click", () => adjustDial(-DIAL_MODES[state.selectedDial].step));
-  btnRightDial.addEventListener("click", () => adjustDial(DIAL_MODES[state.selectedDial].step));
+  btnLeftDial.addEventListener("click", (e) => adjustDial(e.shiftKey ? -0.1 : -1));
+  btnRightDial.addEventListener("click", (e) => adjustDial(e.shiftKey ? 0.1 : 1));
   btnNextDial.addEventListener("click", cycleDial);
   btnReleaseMarble.addEventListener("click", lockMeasurement);
   btnPause.addEventListener("click", togglePause);
@@ -350,8 +375,19 @@
     } else if (e.code === "ArrowRight" || e.code === "KeyD") {
       state.keys.right = true;
       e.preventDefault();
+    } else if (e.code === "ArrowUp") {
+      const count = currentLevel().bridges.length;
+      selectDial((state.selectedDial - 1 + count) % count);
+      e.preventDefault();
+    } else if (e.code === "ArrowDown") {
+      const count = currentLevel().bridges.length;
+      selectDial((state.selectedDial + 1) % count);
+      e.preventDefault();
     } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
       state.keys.shift = true;
+    } else if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3" || e.code === "Digit4" || e.code === "Digit5") {
+      selectDial(Number(e.code.slice(5)) - 1);
+      e.preventDefault();
     } else if (e.code === "Space" || e.code === "Enter") {
       lockMeasurement();
       e.preventDefault();
@@ -373,12 +409,21 @@
 
   canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    const step = e.deltaY < 0 ? 2 : -2;
-    adjustDial(step);
+    const step = e.shiftKey ? 0.1 : 1; // 0.01 or 0.10 on 0.00-10.00 scale
+    adjustDial(e.deltaY < 0 ? step : -step);
   }, { passive: false });
 
   canvas.addEventListener("pointerdown", (e) => {
     ensureAudio();
+    const rect = canvas.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / rect.width) * W;
+    const cy = ((e.clientY - rect.top) / rect.height) * H;
+    for (const pr of getDialPanelRects()) {
+      if (cx >= pr.x && cx <= pr.x + pr.w && cy >= pr.y && cy <= pr.y + pr.h) {
+        selectDial(pr.index);
+        break;
+      }
+    }
     state.dragging = true;
     state.lastDragX = e.clientX;
     canvas.setPointerCapture(e.pointerId);
@@ -388,7 +433,8 @@
     if (!state.dragging) return;
     const dx = e.clientX - state.lastDragX;
     if (Math.abs(dx) >= 4) {
-      adjustDial(Math.round(dx * 0.4));
+      const step = e.shiftKey ? 0.1 : 1;
+      adjustDial(dx > 0 ? step : -step);
       state.lastDragX = e.clientX;
     }
   });
@@ -412,13 +458,13 @@
 
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 26);
 
-    // Smooth keyboard dial rotation
+    // Smooth keyboard dial rotation (0.10 normally, 0.01 with Shift)
     if (state.keys.left || state.keys.right) {
       dialRepeatTimer -= dt;
       if (dialRepeatTimer <= 0) {
-        const step = state.keys.shift ? 1 : 2;
+        const step = state.keys.shift ? 0.1 : 1; // 0.01 vs 0.10 on 0.00-10.00 scale
         adjustDial(state.keys.right ? step : -step);
-        dialRepeatTimer = state.keys.shift ? 0.085 : 0.04;
+        dialRepeatTimer = state.keys.shift ? 0.05 : 0.045;
       }
     } else {
       dialRepeatTimer = 0;
