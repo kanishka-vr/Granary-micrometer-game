@@ -30,6 +30,12 @@
   const MAX_UM = 120;
   const STORAGE_KEY = "granary_micrometer_best_v1";
 
+  const PHASES = [
+    { name: "red", color: "#ff4d6d", dim: "rgba(255, 77, 109, 0.22)" },
+    { name: "amber", color: "#ffb703", dim: "rgba(255, 183, 3, 0.22)" },
+    { name: "cyan", color: "#2de2e6", dim: "rgba(45, 226, 230, 0.22)" }
+  ];
+
   // Level definitions as structured data
   const LEVELS = [
     {
@@ -48,7 +54,7 @@
         { x: 454, y: 164, targetUm: 64, label: "64µm" }
       ],
       barriers: [
-        { x: 560, y: 120, w: 18, h: 84, maxGapUm: 72 }
+        { x: 560, y: 120, w: 18, h: 84, maxGapUm: 72, phase: 2 } // cyan
       ],
       hoppers: [
         { x: 76, y: 112, w: 46, h: 48 }
@@ -73,8 +79,8 @@
         { x: 645, y: 164, targetUm: 88, label: "88µm" }
       ],
       barriers: [
-        { x: 412, y: 120, w: 18, h: 84, maxGapUm: 60 },
-        { x: 722, y: 120, w: 18, h: 84, maxGapUm: 96 }
+        { x: 412, y: 120, w: 18, h: 84, maxGapUm: 60, phase: 0 }, // red
+        { x: 722, y: 120, w: 18, h: 84, maxGapUm: 96, phase: 1 }  // amber
       ],
       hoppers: [
         { x: 64, y: 112, w: 46, h: 48 },
@@ -93,6 +99,8 @@
     combo: 0,
     lives: 3,
     level: 1,
+    phaseIndex: 0,
+    phaseTimer: 0,
     marble: null,
     pods: [],
     particles: [],
@@ -458,6 +466,13 @@
   let dialRepeatTimer = 0;
   function update(dt) {
     state.pulse += dt * 2.5;
+    if (state.mode === "ready" || state.mode === "rolling") {
+      state.phaseTimer += dt;
+      if (state.phaseTimer >= 2.4) {
+        state.phaseTimer = 0;
+        state.phaseIndex = (state.phaseIndex + 1) % PHASES.length;
+      }
+    }
 
     for (const s of state.stars) {
       s.x -= s.speed * dt;
@@ -516,6 +531,24 @@
             setFeedback(`GAP OPEN (${diff}µm)`, "#ff5d8f");
             playTone(150, 0.22, "sawtooth", 0.075);
             break;
+          }
+        }
+      }
+
+      // Check coloured barrier posts against active phase
+      if (!m.falling) {
+        for (const bar of lvl.barriers) {
+          if (m.x + m.r >= bar.x && m.x - m.r <= bar.x + bar.w) {
+            const pIdx = bar.phase ?? 0;
+            if (pIdx !== state.phaseIndex) {
+              state.combo = 0;
+              state.shake = 7;
+              state.mode = "failed";
+              setFeedback(`BLOCKED: ${PHASES[pIdx].name.toUpperCase()} BARRIER`, PHASES[pIdx].color);
+              playTone(130, 0.24, "sawtooth", 0.08);
+              updateActionLabel();
+              return;
+            }
           }
         }
       }
@@ -943,12 +976,40 @@
     ctx.fillStyle = "#c6beff";
     ctx.fillText(`BEST ${state.best}  •  LVL ${state.level}`, 26, 44);
 
+    // Phase lights (red, amber, cyan) at top centre
+    const plY = 28;
+    const plGap = 32;
+    const plStartX = W / 2 - plGap;
+    ctx.fillStyle = "rgba(10, 12, 34, 0.78)";
+    ctx.strokeStyle = "rgba(164, 148, 255, 0.35)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 58, plY - 16, 116, 32, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    for (let i = 0; i < PHASES.length; i++) {
+      const p = PHASES[i];
+      const lx = plStartX + i * plGap;
+      const isActive = i === state.phaseIndex;
+      ctx.save();
+      if (isActive) {
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+      }
+      ctx.fillStyle = isActive ? p.color : p.dim;
+      ctx.beginPath();
+      ctx.arc(lx, plY, isActive ? 9 : 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Combo
     if (state.combo > 1) {
       ctx.textAlign = "center";
-      ctx.font = "bold 16px ui-monospace, monospace";
+      ctx.font = "bold 14px ui-monospace, monospace";
       ctx.fillStyle = "#ffd166";
-      ctx.fillText(`${state.combo}× COMBO`, W / 2, 22);
+      ctx.fillText(`${state.combo}× COMBO`, W / 2, 54);
     }
 
     // Seals (lives)
@@ -1068,12 +1129,26 @@
       ctx.fillText(t.label, t.x, t.y);
     }
 
-    // Barriers
+    // Barriers (matching coloured phase posts; open when matching active phase)
     for (const bar of lvl.barriers) {
-      ctx.fillStyle = "rgba(255, 93, 143, 0.28)";
-      ctx.strokeStyle = "#ff5d8f";
+      const pIdx = bar.phase ?? 0;
+      const p = PHASES[pIdx];
+      const active = pIdx === state.phaseIndex;
+      ctx.save();
+      if (active) {
+        ctx.globalAlpha = 0.22;
+        ctx.setLineDash([5, 5]);
+      } else {
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 12;
+      }
+      ctx.fillStyle = active ? p.dim : p.color;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2;
       ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
       ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // Glowing green exit post
