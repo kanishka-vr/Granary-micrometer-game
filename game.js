@@ -39,22 +39,25 @@
   // Level definitions as structured data
   const LEVELS = [
     {
-      name: "Silo One",
-      tolerance: 8,
-      start: { x: 90, y: 176 },
-      exit: { x: 870, y: 152, w: 54, h: 52 },
+      name: "Tutorial Room",
+      tolerance: 3, // 0.30 on 0.00-10.00 scale
+      start: { x: 84, y: 152 },
+      exit: { x: 882, y: 204, w: 50, h: 52 },
       platforms: [
-        { x: 48, y: 204, w: 220, h: 18 },
-        { x: 640, y: 204, w: 278, h: 18 }
+        { x: 36, y: 180, w: 180, h: 18 },
+        { x: 386, y: 218, w: 180, h: 18 },
+        { x: 740, y: 256, w: 196, h: 18 }
       ],
       bridges: [
-        { x: 268, y: 204, w: 372, h: 16, targetUm: 64 }
+        { x: 216, y: 198, w: 170, h: 16, targetUm: 62, startUm: 95.8 }, // target 4.20, start 7.58
+        { x: 566, y: 236, w: 174, h: 16, targetUm: 84, startUm: 115 }   // target 6.40, start 9.50
       ],
       targets: [
-        { x: 454, y: 164, targetUm: 64, label: "64µm" }
+        { x: 301, y: 166, targetUm: 62, label: "4.20" },
+        { x: 653, y: 204, targetUm: 84, label: "6.40" }
       ],
       barriers: [
-        { x: 560, y: 120, w: 18, h: 84, maxGapUm: 72, phase: 2 } // cyan
+        { x: 468, y: 134, w: 18, h: 84, maxGapUm: 72, phase: 2 } // cyan
       ],
       hoppers: []
     },
@@ -139,8 +142,9 @@
   const state = {
     mode: "menu", // menu | ready | rolling | paused | complete | failed
     levelIndex: 0,
-    dial: 64,
-    selectedDial: 1, // 0: Coarse, 1: Medium, 2: Fine
+    dial: 95.8,
+    bridgeDials: [95.8, 115],
+    selectedDial: 0, // active bridge dial index
     score: 0,
     best: 0,
     combo: 0,
@@ -168,6 +172,13 @@
     return LEVELS[state.levelIndex % LEVELS.length];
   }
 
+  function resetBridgeDials() {
+    const lvl = currentLevel();
+    state.bridgeDials = lvl.bridges.map((b) => (b.startUm !== undefined ? b.startUm : b.targetUm));
+    state.selectedDial = 0;
+    state.dial = state.bridgeDials[0] ?? 70;
+  }
+
   function resetMarble() {
     const lvl = currentLevel();
     state.marble = {
@@ -180,6 +191,7 @@
       trail: []
     };
   }
+  resetBridgeDials();
   resetMarble();
 
   try {
@@ -255,15 +267,19 @@
     const count = currentLevel().bridges.length;
     if (index < 0 || index >= count) return;
     state.selectedDial = index;
+    state.dial = state.bridgeDials[index] ?? state.dial;
     updateActionLabel();
     playTone(420 + index * 90, 0.05, "triangle", 0.04);
   }
 
   function adjustDial(delta) {
-    const next = clampDial(state.dial + delta);
-    if (next !== state.dial) {
+    const idx = state.selectedDial % currentLevel().bridges.length;
+    const current = state.bridgeDials[idx] ?? state.dial;
+    const next = clampDial(current + delta);
+    if (next !== current) {
+      state.bridgeDials[idx] = next;
       state.dial = next;
-      playTone(280 + (state.dial - MIN_UM) * 3.2, 0.04, "triangle", 0.035);
+      playTone(280 + (next - MIN_UM) * 3.2, 0.04, "triangle", 0.035);
     }
   }
 
@@ -338,6 +354,7 @@
     state.feedback = null;
     state.shake = 0;
     state.runTime = 0;
+    resetBridgeDials();
     resetMarble();
     updateActionLabel();
     playTone(520, 0.14, "sine", 0.08);
@@ -419,6 +436,7 @@
       state.level = state.levelIndex + 1;
       state.mode = "ready";
       state.feedback = null;
+      resetBridgeDials();
       resetMarble();
       updateActionLabel();
       return;
@@ -603,14 +621,16 @@
     m.x += m.vx * dt;
 
     if (!m.falling) {
-      // Check bridges against dial calibration + tolerance
-      for (const b of lvl.bridges) {
+      // Check bridges against their own dial calibration + tolerance
+      for (let i = 0; i < lvl.bridges.length; i++) {
+        const b = lvl.bridges[i];
         if (m.x >= b.x && m.x <= b.x + b.w) {
-          const diff = Math.abs(state.dial - b.targetUm);
+          const val = state.bridgeDials[i] ?? state.dial;
+          const diff = Math.abs(val - b.targetUm);
           if (diff > lvl.tolerance) {
             m.falling = true;
             m.vx *= 0.35;
-            setFeedback(`GAP OPEN (${diff}µm)`, "#ff5d8f");
+            setFeedback(`GAP OPEN (${(diff / 10).toFixed(2)})`, "#ff5d8f");
             playTone(150, 0.22, "sawtooth", 0.075);
             break;
           }
@@ -897,7 +917,7 @@
 
     for (let i = 0; i < count; i++) {
       const bridge = lvl.bridges[i];
-      const val = state.dial;
+      const val = state.bridgeDials[i] ?? state.dial;
       const ok = Math.abs(val - bridge.targetUm) <= lvl.tolerance;
       const selected = i === activeIdx;
       const x = startX + i * (panelW + gap);
@@ -1214,8 +1234,9 @@
     // Thin silver bridges with red end caps, dashed amber gap lines, and B1/B2 labels
     for (let i = 0; i < lvl.bridges.length; i++) {
       const b = lvl.bridges[i];
-      const ok = Math.abs(state.dial - b.targetUm) <= lvl.tolerance;
-      const ratio = Math.max(0.15, Math.min(1.08, state.dial / b.targetUm));
+      const val = state.bridgeDials[i] ?? state.dial;
+      const ok = Math.abs(val - b.targetUm) <= lvl.tolerance;
+      const ratio = Math.max(0.15, Math.min(1.08, val / b.targetUm));
       const drawW = ok ? b.w : b.w * ratio;
       const barH = 8;
       const barY = b.y + 2;
