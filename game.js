@@ -114,7 +114,15 @@
 
   function resetMarble() {
     const lvl = currentLevel();
-    state.marble = { x: lvl.start.x, y: lvl.start.y, vx: 0, r: 12 };
+    state.marble = {
+      x: lvl.start.x,
+      y: lvl.start.y,
+      vx: 0,
+      vy: 0,
+      r: 12,
+      falling: false,
+      trail: []
+    };
   }
   resetMarble();
 
@@ -489,17 +497,48 @@
 
     const lvl = currentLevel();
     const m = state.marble;
+
+    // Record fading trail
+    m.trail.push({ x: m.x, y: m.y, alpha: 0.75 });
+    if (m.trail.length > 18) m.trail.shift();
+    for (const t of m.trail) t.alpha *= 0.9;
+
     m.x += m.vx * dt;
 
-    // Check bridges against dial calibration + tolerance
-    for (const b of lvl.bridges) {
-      if (m.x >= b.x && m.x <= b.x + b.w) {
-        const diff = Math.abs(state.dial - b.targetUm);
-        if (diff > lvl.tolerance) {
-          handleDamage(`BRIDGE OFF (${diff}µm)`, m.x, m.y);
-          return;
+    if (!m.falling) {
+      // Check bridges against dial calibration + tolerance
+      for (const b of lvl.bridges) {
+        if (m.x >= b.x && m.x <= b.x + b.w) {
+          const diff = Math.abs(state.dial - b.targetUm);
+          if (diff > lvl.tolerance) {
+            m.falling = true;
+            m.vx *= 0.35;
+            setFeedback(`GAP OPEN (${diff}µm)`, "#ff5d8f");
+            playTone(150, 0.22, "sawtooth", 0.075);
+            break;
+          }
         }
       }
+    } else {
+      m.vy += 520 * dt;
+      m.y += m.vy * dt;
+      if (m.y - m.r > PANEL_TOP) {
+        state.combo = 0;
+        state.lives = 0;
+        state.shake = 8;
+        state.mode = "failed";
+        setFeedback("FELL THROUGH GAP", "#ff5d8f");
+        if (state.score > state.best) {
+          state.best = state.score;
+          try {
+            localStorage.setItem(STORAGE_KEY, String(state.best));
+          } catch (_) {
+            // Ignore storage errors
+          }
+        }
+        updateActionLabel();
+      }
+      return;
     }
 
     // Check exit
@@ -514,7 +553,7 @@
           // Ignore storage errors
         }
       }
-      emitParticles(m.x, m.y, "#7be0ff", 24);
+      emitParticles(m.x, m.y, "#38ef7d", 24);
       playTone(660, 0.14, "sine", 0.08);
       setTimeout(() => playTone(880, 0.18, "sine", 0.07), 70);
       state.mode = "complete";
@@ -1037,26 +1076,46 @@
       ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
     }
 
-    // Exit gate
-    ctx.fillStyle = "rgba(123, 224, 255, 0.18)";
-    ctx.strokeStyle = "#7be0ff";
-    ctx.fillRect(lvl.exit.x, lvl.exit.y, lvl.exit.w, lvl.exit.h);
-    ctx.strokeRect(lvl.exit.x, lvl.exit.y, lvl.exit.w, lvl.exit.h);
-    ctx.fillStyle = "#ffffff";
+    // Glowing green exit post
+    const ex = lvl.exit.x + lvl.exit.w / 2;
+    const ey = lvl.exit.y;
+    const eh = lvl.exit.h;
+    ctx.save();
+    ctx.shadowColor = "#38ef7d";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#2b4d3f";
+    ctx.fillRect(ex - 4, ey, 8, eh);
+    ctx.fillStyle = "#38ef7d";
+    ctx.beginPath();
+    ctx.arc(ex, ey, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#a8ffcb";
     ctx.font = "bold 11px ui-monospace, monospace";
     ctx.textAlign = "center";
-    ctx.fillText("EXIT", lvl.exit.x + lvl.exit.w / 2, lvl.exit.y + lvl.exit.h / 2 + 4);
+    ctx.fillText("EXIT", ex, ey - 18);
 
-    // Marble
+    // Glowing teal marble with fading trail
     if (state.marble) {
       const m = state.marble;
+      for (const t of m.trail) {
+        ctx.fillStyle = `rgba(45, 226, 230, ${t.alpha * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, m.r * (0.4 + t.alpha * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.save();
+      ctx.shadowColor = "#2de2e6";
+      ctx.shadowBlur = 18;
       const g = ctx.createRadialGradient(m.x - 4, m.y - 4, 2, m.x, m.y, m.r);
-      g.addColorStop(0, "#fff5cc");
-      g.addColorStop(1, "#ffd166");
+      g.addColorStop(0, "#d8ffff");
+      g.addColorStop(0.55, "#2de2e6");
+      g.addColorStop(1, "#0d7377");
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
   }
 
