@@ -725,8 +725,8 @@
       ctx.restore();
 
       // Brass-rimmed round dial
-      const dialR = Math.min(46, (panelH - 52) / 2);
-      const dialY = panelY + 34 + dialR + 4;
+      const dialR = Math.min(34, (panelH - 78) / 2);
+      const dialY = panelY + 30 + dialR + 2;
 
       const faceGrad = ctx.createRadialGradient(cx - dialR * 0.25, dialY - dialR * 0.25, 4, cx, dialY, dialR);
       faceGrad.addColorStop(0, "#1c1f4a");
@@ -742,7 +742,7 @@
       brass.addColorStop(0.5, "#b5852f");
       brass.addColorStop(1, "#e7c36a");
       ctx.strokeStyle = brass;
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(cx, dialY, dialR, 0, Math.PI * 2);
       ctx.stroke();
@@ -753,8 +753,8 @@
       for (let v = MIN_UM; v <= MAX_UM; v += 10) {
         const t = (v - MIN_UM) / (MAX_UM - MIN_UM);
         const ang = startAng + t * (endAng - startAng);
-        const r1 = dialR - 11;
-        const r2 = dialR - 4;
+        const r1 = dialR - 9;
+        const r2 = dialR - 3;
         ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
         ctx.lineWidth = v % 20 === 0 ? 2 : 1;
         ctx.beginPath();
@@ -767,24 +767,81 @@
       const norm = (val - MIN_UM) / (MAX_UM - MIN_UM);
       const pAng = startAng + norm * (endAng - startAng);
       ctx.strokeStyle = "#ff4d6d";
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.5;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(cx, dialY);
-      ctx.lineTo(cx + Math.cos(pAng) * (dialR - 10), dialY + Math.sin(pAng) * (dialR - 10));
+      ctx.lineTo(cx + Math.cos(pAng) * (dialR - 8), dialY + Math.sin(pAng) * (dialR - 8));
       ctx.stroke();
 
       // Center cap
       ctx.fillStyle = "#ffd166";
       ctx.beginPath();
-      ctx.arc(cx, dialY, 4.5, 0, Math.PI * 2);
+      ctx.arc(cx, dialY, 4, 0, Math.PI * 2);
       ctx.fill();
 
-      // Current value readout
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 14px ui-monospace, monospace";
+      // 0.00 to 10.00 calibration track
+      const trackX = x + 20;
+      const trackW = panelW - 40;
+      const trackY = dialY + dialR + 18;
+      const trackH = 8;
+
+      const toScale = (um) => ((um - MIN_UM) / (MAX_UM - MIN_UM)) * 10;
+      const targetScale = toScale(bridge.targetUm);
+      const currentScale = toScale(val);
+      const tolScale = (lvl.tolerance / (MAX_UM - MIN_UM)) * 10;
+      const offBy = Math.abs(currentScale - targetScale);
+
+      // Track background
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.beginPath();
+      ctx.roundRect(trackX, trackY - trackH / 2, trackW, trackH, 4);
+      ctx.fill();
+
+      // Green tolerance zone
+      const zStart = Math.max(0, targetScale - tolScale) / 10;
+      const zEnd = Math.min(10, targetScale + tolScale) / 10;
+      ctx.fillStyle = "rgba(56, 239, 125, 0.55)";
+      ctx.beginPath();
+      ctx.roundRect(trackX + zStart * trackW, trackY - trackH / 2, (zEnd - zStart) * trackW, trackH, 3);
+      ctx.fill();
+
+      // White target mark
+      const targetX = trackX + (targetScale / 10) * trackW;
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(targetX, trackY - 8);
+      ctx.lineTo(targetX, trackY + 8);
+      ctx.stroke();
+
+      // Red current-value dot
+      const dotX = trackX + (currentScale / 10) * trackW;
+      ctx.fillStyle = "#ff4d6d";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(dotX, trackY, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Scale labels (0.00 / 10.00)
+      ctx.fillStyle = "rgba(200, 194, 240, 0.72)";
+      ctx.font = "10px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("0.00", trackX, trackY + 15);
+      ctx.textAlign = "right";
+      ctx.fillText("10.00", trackX + trackW, trackY + 15);
+
+      // Status message: green calibrated or red OFF BY value
+      ctx.font = "bold 11px ui-monospace, monospace";
       ctx.textAlign = "center";
-      ctx.fillText(`${val} µm`, cx, panelY + panelH - 12);
+      ctx.fillStyle = ok ? "#38ef7d" : "#ff4d6d";
+      ctx.fillText(
+        ok ? "CALIBRATED" : `OFF BY ${offBy.toFixed(2)}`,
+        cx,
+        panelY + panelH - 12
+      );
     }
   }
 
