@@ -29,6 +29,7 @@
   const MIN_UM = 20;
   const MAX_UM = 120;
   const STORAGE_KEY = "granary_micrometer_best_v1";
+  const CAMPAIGN_KEY = "granary_micrometer_campaign_v1";
 
   const PHASES = [
     { name: "red", color: "#ff4d6d", dim: "rgba(255, 77, 109, 0.22)" },
@@ -156,6 +157,8 @@
     phaseIndex: 0,
     phaseTimer: 0,
     runTime: 0,
+    clearedLevels: [],
+    bestTimes: {},
     debug: false,
     marble: null,
     pods: [],
@@ -201,8 +204,34 @@
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEY));
     if (Number.isFinite(saved) && saved > 0) state.best = saved;
+    const camp = JSON.parse(localStorage.getItem(CAMPAIGN_KEY) || "{}");
+    if (Array.isArray(camp.clearedLevels)) state.clearedLevels = camp.clearedLevels;
+    if (camp.bestTimes && typeof camp.bestTimes === "object") state.bestTimes = camp.bestTimes;
   } catch (_) {
     // Ignore storage errors
+  }
+
+  function saveCampaign() {
+    try {
+      localStorage.setItem(
+        CAMPAIGN_KEY,
+        JSON.stringify({ clearedLevels: state.clearedLevels, bestTimes: state.bestTimes })
+      );
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function getMenuCardRects() {
+    const cardW = 290;
+    const cardH = 196;
+    const gap = 36;
+    const startX = (W - (cardW * 2 + gap)) / 2;
+    const y = 200;
+    return [
+      { x: startX, y, w: cardW, h: cardH, index: 0 },
+      { x: startX + cardW + gap, y, w: cardW, h: cardH, index: 1 }
+    ];
   }
 
   // Create starfield (small stars in upper two-thirds sky)
@@ -528,6 +557,28 @@
     const rect = canvas.getBoundingClientRect();
     const cx = ((e.clientX - rect.left) / rect.width) * W;
     const cy = ((e.clientY - rect.top) / rect.height) * H;
+    if (state.mode === "menu") {
+      for (const card of getMenuCardRects()) {
+        if (cx >= card.x && cx <= card.x + card.w && cy >= card.y && cy <= card.y + card.h) {
+          const locked = card.index > 0 && !state.clearedLevels.includes(0);
+          if (locked) {
+            setFeedback("CLEAR LEVEL 1 TO UNLOCK", "#ff5d8f");
+            playTone(160, 0.14, "sawtooth", 0.06);
+          } else {
+            state.levelIndex = card.index;
+            state.level = card.index + 1;
+            state.mode = "ready";
+            state.runTime = 0;
+            state.feedback = null;
+            resetBridgeDials();
+            resetMarble();
+            updateActionLabel();
+            playTone(520, 0.12, "sine", 0.07);
+          }
+          return;
+        }
+      }
+    }
     for (const pr of getDialPanelRects()) {
       if (cx >= pr.x && cx <= pr.x + pr.w && cy >= pr.y && cy <= pr.y + pr.h) {
         selectDial(pr.index);
@@ -728,6 +779,14 @@
     if (m.x >= lvl.exit.x + lvl.exit.w / 2) {
       state.combo += 1;
       state.score += 150 * Math.min(state.combo, 6);
+      if (!state.clearedLevels.includes(state.levelIndex)) {
+        state.clearedLevels.push(state.levelIndex);
+      }
+      const prevBest = state.bestTimes[state.levelIndex];
+      if (prevBest === undefined || state.runTime < prevBest) {
+        state.bestTimes[state.levelIndex] = Number(state.runTime.toFixed(1));
+      }
+      saveCampaign();
       if (state.score > state.best) {
         state.best = state.score;
         try {
@@ -1476,15 +1535,80 @@
     ctx.textBaseline = "middle";
 
     if (state.mode === "menu") {
-      ctx.fillStyle = "#ffffff";
+      // Gold title
+      ctx.save();
+      ctx.shadowColor = "rgba(255, 209, 102, 0.5)";
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = "#ffd166";
       ctx.font = "bold 40px ui-monospace, monospace";
-      ctx.fillText("GRANARY MICROMETER", W / 2, H / 2 - 36);
-      ctx.fillStyle = "#c6beff";
-      ctx.font = "18px system-ui, sans-serif";
-      ctx.fillText("Calibrate the dial to each bridge target, then release the marble.", W / 2, H / 2 + 12);
+      ctx.fillText("GRANARY MICROMETER", W / 2, 68);
+      ctx.restore();
+
+      // Game description
+      ctx.fillStyle = "#d8d4ff";
+      ctx.font = "15px system-ui, sans-serif";
+      ctx.fillText("Calibrate each micrometer bridge to tolerance and guide the marble through the phase barriers.", W / 2, 114);
+
+      // Campaign progress
+      const clearedCount = [0, 1].filter((i) => state.clearedLevels.includes(i)).length;
       ctx.fillStyle = "#7be0ff";
-      ctx.font = "bold 17px ui-monospace, monospace";
-      ctx.fillText("Tap Release Marble or press SPACE", W / 2, H / 2 + 54);
+      ctx.font = "bold 13px ui-monospace, monospace";
+      ctx.fillText(`CAMPAIGN PROGRESS: ${clearedCount}/2 CLEARED`, W / 2, 152);
+
+      const progW = 240;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.15)";
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - progW / 2, 168, progW, 8, 4);
+      ctx.fill();
+      ctx.fillStyle = "#38ef7d";
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - progW / 2, 168, (clearedCount / 2) * progW, 8, 4);
+      ctx.fill();
+
+      // Two level cards
+      for (const card of getMenuCardRects()) {
+        const lvl = LEVELS[card.index];
+        const locked = card.index > 0 && !state.clearedLevels.includes(0);
+        const cleared = state.clearedLevels.includes(card.index);
+        const bestTime = state.bestTimes[card.index];
+        const tolScale = (lvl.tolerance / (MAX_UM - MIN_UM)) * 10;
+
+        ctx.save();
+        ctx.fillStyle = locked ? "rgba(18, 16, 40, 0.84)" : "rgba(22, 24, 58, 0.94)";
+        ctx.strokeStyle = locked ? "rgba(255, 93, 143, 0.45)" : cleared ? "#38ef7d" : "#ffd166";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(card.x, card.y, card.w, card.h, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = locked ? "#8f8aad" : "#ffd166";
+        ctx.font = "bold 13px ui-monospace, monospace";
+        ctx.fillText(`LEVEL ${card.index + 1}`, card.x + 20, card.y + 28);
+
+        ctx.fillStyle = locked ? "#9c96ba" : "#ffffff";
+        ctx.font = "bold 20px ui-monospace, monospace";
+        ctx.fillText(lvl.name, card.x + 20, card.y + 56);
+
+        ctx.fillStyle = "#c6beff";
+        ctx.font = "13px ui-monospace, monospace";
+        ctx.fillText(`Bridges: ${lvl.bridges.length}`, card.x + 20, card.y + 92);
+        ctx.fillText(`Hoppers: ${lvl.hoppers.length === 0 ? "None" : lvl.hoppers.length}`, card.x + 20, card.y + 114);
+        ctx.fillText(`Tolerance: ±${tolScale.toFixed(2)}`, card.x + 20, card.y + 136);
+        ctx.fillText(`Best Time: ${bestTime !== undefined ? `${bestTime.toFixed(1)}s` : "--"}`, card.x + 20, card.y + 158);
+
+        ctx.textAlign = "right";
+        ctx.font = "bold 12px ui-monospace, monospace";
+        ctx.fillStyle = locked ? "#ff5d8f" : cleared ? "#38ef7d" : "#7be0ff";
+        ctx.fillText(locked ? "LOCKED" : cleared ? "CLEARED" : "PLAY", card.x + card.w - 20, card.y + 28);
+        ctx.restore();
+      }
+
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#7be0ff";
+      ctx.font = "bold 14px ui-monospace, monospace";
+      ctx.fillText("Click a level card or press SPACE to start Level 1", W / 2, 434);
     } else if (state.mode === "paused") {
       ctx.fillStyle = "#ffffff";
       ctx.font = "bold 36px ui-monospace, monospace";
