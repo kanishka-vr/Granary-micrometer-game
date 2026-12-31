@@ -62,26 +62,29 @@
       hoppers: []
     },
     {
-      name: "Twin Span",
-      tolerance: 6,
-      start: { x: 76, y: 176 },
-      exit: { x: 878, y: 152, w: 54, h: 52 },
+      name: "Silo Steps",
+      tolerance: 2.5, // 0.25 on 0.00-10.00 scale
+      start: { x: 64, y: 140 },
+      exit: { x: 892, y: 212, w: 46, h: 52 },
       platforms: [
-        { x: 36, y: 204, w: 170, h: 18 },
-        { x: 430, y: 204, w: 120, h: 18 },
-        { x: 740, y: 204, w: 190, h: 18 }
+        { x: 24, y: 168, w: 120, h: 18 },
+        { x: 268, y: 200, w: 120, h: 18 },
+        { x: 524, y: 232, w: 120, h: 18 },
+        { x: 786, y: 264, w: 156, h: 18 }
       ],
       bridges: [
-        { x: 206, y: 204, w: 224, h: 16, targetUm: 52 },
-        { x: 550, y: 204, w: 190, h: 16, targetUm: 88 }
+        { x: 144, y: 184, w: 124, h: 16, targetUm: 54, startUm: 77.1 },  // target 3.40, start 5.71
+        { x: 388, y: 216, w: 136, h: 16, targetUm: 81, startUm: 110.3 }, // target 6.10, start 9.03
+        { x: 644, y: 248, w: 142, h: 16, targetUm: 68, startUm: 41 }     // target 4.80, start 2.10
       ],
       targets: [
-        { x: 318, y: 164, targetUm: 52, label: "52µm" },
-        { x: 645, y: 164, targetUm: 88, label: "88µm" }
+        { x: 206, y: 154, targetUm: 54, label: "3.40" },
+        { x: 456, y: 186, targetUm: 81, label: "6.10" },
+        { x: 715, y: 218, targetUm: 68, label: "4.80" }
       ],
       barriers: [
-        { x: 412, y: 120, w: 18, h: 84, maxGapUm: 60, phase: 0 }, // red
-        { x: 722, y: 120, w: 18, h: 84, maxGapUm: 96, phase: 1 }  // amber
+        { x: 320, y: 116, w: 18, h: 84, maxGapUm: 64, phase: 0 }, // red
+        { x: 576, y: 148, w: 18, h: 84, maxGapUm: 88, phase: 2 }  // cyan
       ],
       hoppers: []
     },
