@@ -1078,6 +1078,21 @@
     ctx.save();
     ctx.textBaseline = "top";
 
+    // Left HUD backing card
+    ctx.fillStyle = "rgba(10, 12, 34, 0.72)";
+    ctx.strokeStyle = "rgba(164, 148, 255, 0.28)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(14, 10, 355, 82, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Right HUD backing card
+    ctx.beginPath();
+    ctx.roundRect(W - 216, 10, 202, 68, 10);
+    ctx.fill();
+    ctx.stroke();
+
     // Left HUD: level name, progress bar, bridges completed, dial stats
     ctx.textAlign = "left";
     ctx.font = "bold 16px ui-monospace, monospace";
