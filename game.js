@@ -148,6 +148,7 @@
     level: 1,
     phaseIndex: 0,
     phaseTimer: 0,
+    runTime: 0,
     marble: null,
     pods: [],
     particles: [],
@@ -336,6 +337,7 @@
     state.spawnTimer = 0.45;
     state.feedback = null;
     state.shake = 0;
+    state.runTime = 0;
     resetMarble();
     updateActionLabel();
     playTone(520, 0.14, "sine", 0.08);
@@ -589,6 +591,7 @@
 
     if (state.mode !== "rolling") return;
 
+    state.runTime += dt;
     const lvl = currentLevel();
     const m = state.marble;
 
@@ -1059,17 +1062,61 @@
   }
 
   function drawHUD() {
+    const lvl = currentLevel();
+    const activeIdx = state.selectedDial % lvl.bridges.length;
+    const activeBridge = lvl.bridges[activeIdx];
+    const m = state.marble || { x: lvl.start.x };
+    const exitX = lvl.exit.x + lvl.exit.w / 2;
+    const span = Math.max(1, exitX - lvl.start.x);
+    const progress = Math.max(0, Math.min(1, (m.x - lvl.start.x) / span));
+    const distToExit = Math.max(0, Math.round(exitX - m.x));
+    const bridgesDone = lvl.bridges.filter((b) => Math.abs(state.dial - b.targetUm) <= lvl.tolerance).length;
+    const errUm = Math.abs(state.dial - activeBridge.targetUm);
+    const rangeLow = activeBridge.targetUm - lvl.tolerance;
+    const rangeHigh = activeBridge.targetUm + lvl.tolerance;
+
     ctx.save();
-    ctx.font = "bold 18px ui-monospace, monospace";
     ctx.textBaseline = "top";
 
-    // Score & Best
+    // Left HUD: level name, progress bar, bridges completed, dial stats
     ctx.textAlign = "left";
+    ctx.font = "bold 16px ui-monospace, monospace";
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(`SCORE ${state.score}`, 26, 20);
-    ctx.font = "13px ui-monospace, monospace";
+    ctx.fillText(`LVL ${state.levelIndex + 1}: ${lvl.name.toUpperCase()}`, 24, 16);
+
+    // Progress bar
+    const pbX = 24;
+    const pbY = 40;
+    const pbW = 190;
+    const pbH = 8;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.beginPath();
+    ctx.roundRect(pbX, pbY, pbW, pbH, 4);
+    ctx.fill();
+    ctx.fillStyle = "#2de2e6";
+    ctx.beginPath();
+    ctx.roundRect(pbX, pbY, Math.max(6, pbW * progress), pbH, 4);
+    ctx.fill();
+
+    ctx.font = "11px ui-monospace, monospace";
     ctx.fillStyle = "#c6beff";
-    ctx.fillText(`BEST ${state.best}  •  LVL ${state.level}`, 26, 44);
+    ctx.fillText(`BRIDGES ${bridgesDone}/${lvl.bridges.length}  •  DIAL ${activeIdx + 1}`, 24, 54);
+    ctx.fillText(
+      `TARGET ${activeBridge.targetUm}  •  ERR ${errUm.toFixed(1)}  •  RANGE ${rangeLow}–${rangeHigh}  •  TOL ±${lvl.tolerance}`,
+      24,
+      70
+    );
+
+    // Right HUD: TIME, BEST, DISTANCE TO EXIT
+    ctx.textAlign = "right";
+    ctx.font = "bold 13px ui-monospace, monospace";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(`TIME ${state.runTime.toFixed(1)}s`, W - 24, 16);
+    ctx.font = "12px ui-monospace, monospace";
+    ctx.fillStyle = "#ffd166";
+    ctx.fillText(`BEST ${state.best}`, W - 24, 34);
+    ctx.fillStyle = "#7be0ff";
+    ctx.fillText(`DISTANCE TO EXIT ${distToExit}m`, W - 24, 52);
 
     // Phase lights (red, amber, cyan) at top centre
     const plY = 28;
@@ -1099,24 +1146,16 @@
       ctx.restore();
     }
 
-    // Combo
-    if (state.combo > 1) {
+    // Calibration instructions before marble release
+    if (state.mode === "ready") {
       ctx.textAlign = "center";
-      ctx.font = "bold 14px ui-monospace, monospace";
+      ctx.font = "bold 13px ui-monospace, monospace";
       ctx.fillStyle = "#ffd166";
-      ctx.fillText(`${state.combo}× COMBO`, W / 2, 54);
-    }
-
-    // Seals (lives)
-    ctx.textAlign = "right";
-    ctx.font = "14px ui-monospace, monospace";
-    ctx.fillStyle = "#c6beff";
-    ctx.fillText("SEALS", W - 26, 20);
-    for (let i = 0; i < 3; i++) {
-      ctx.fillStyle = i < state.lives ? "#7be0ff" : "rgba(255,255,255,0.16)";
-      ctx.beginPath();
-      ctx.arc(W - 34 - i * 24, 50, 7, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillText(
+        "CALIBRATE DIALS INTO GREEN TOLERANCE, THEN PRESS SPACE OR RELEASE MARBLE",
+        W / 2,
+        PANEL_TOP - 22
+      );
     }
     ctx.restore();
   }
