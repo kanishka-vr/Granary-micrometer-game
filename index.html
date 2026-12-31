@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Granary Micrometer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <h1 class="title">Granary Micrometer</h1>
+      <p class="subtitle">Space.medium.dial-driven</p>
+    </header>
+
+    <section class="canvas-wrap" aria-label="Granary Micrometer game canvas">
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
+    </section>
+
+    <section class="controls" aria-label="Game controls">
+      <div class="dial-buttons">
+        <button type="button" class="btn btn-dial" id="btnDialDownFast" aria-label="Decrease dial fast">−10</button>
+        <button type="button" class="btn btn-dial" id="btnDialDown" aria-label="Decrease dial">−2</button>
+        <button type="button" class="btn btn-lock" id="btnAction" aria-label="Lock measurement or start">START</button>
+        <button type="button" class="btn btn-dial" id="btnDialUp" aria-label="Increase dial">+2</button>
+        <button type="button" class="btn btn-dial" id="btnDialUpFast" aria-label="Increase dial fast">+10</button>
+      </div>
+      <div class="utility-buttons">
+        <button type="button" class="btn btn-util" id="btnPause">Pause</button>
+        <button type="button" class="btn btn-util" id="btnReset">Reset</button>
+        <button type="button" class="btn btn-util" id="btnMute">Sound: On</button>
+      </div>
+    </section>
+
+    <section class="instructions" aria-label="Instructions">
+      <h2>How to Play</h2>
+      <ul>
+        <li><strong>Aim the Dial:</strong> Match the micrometer jaw gap (<code>µm</code>) to the incoming space-grain pod size shown in the scan ring.</li>
+        <li><strong>Rotate:</strong> Use <code>← / →</code> or <code>A / D</code> (hold <code>Shift</code> for fine steps), scroll the mouse wheel, drag on the canvas, or tap the <code>− / +</code> buttons.</li>
+        <li><strong>Measure:</strong> Press <code>Space</code> or tap <strong>LOCK</strong> when the pod enters the central gate zone.</li>
+        <li><strong>Score:</strong> Within <code>±3 µm</code> is a <em>PERFECT</em> lock (+100 × combo). Within <code>±8 µm</code> is <em>GOOD</em> (+50). Missing or letting a pod pass costs 1 seal (3 seals total).</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+:root {
+  --bg-top: #070d26;
+  --bg-mid: #161442;
+  --bg-bottom: #2c1254;
+  --panel: rgba(15, 21, 52, 0.72);
+  --panel-border: rgba(164, 148, 255, 0.28);
+  --text-main: #ffffff;
+  --text-sub: #c6beff;
+  --accent: #7be0ff;
+  --accent-warm: #ffd166;
+  --accent-pink: #c77dff;
+  --danger: #ff5d8f;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  min-height: 100%;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--text-main);
+  background: linear-gradient(165deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bottom) 100%);
+  background-attachment: fixed;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: flex;
+  justify-content: center;
+  padding: 18px 14px 28px;
+}
+
+.app {
+  width: 100%;
+  max-width: 960px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.header {
+  text-align: center;
+  width: 100%;
+}
+
+.title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: clamp(1.55rem, 5vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  text-shadow: 0 0 22px rgba(123, 224, 255, 0.35);
+}
+
+.subtitle {
+  margin-top: 4px;
+  font-size: clamp(0.85rem, 2.6vw, 1.05rem);
+  color: var(--text-sub);
+  letter-spacing: 0.14em;
+  text-transform: none;
+}
+
+.canvas-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--panel-border);
+  background: #060b1f;
+  box-shadow:
+    0 14px 40px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  touch-action: none;
+}
+
+#gameCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: ew-resize;
+}
+
+.controls {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.dial-buttons {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(108px, 1.5fr) repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.utility-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.btn {
+  appearance: none;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(24, 30, 72, 0.85);
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 11px 12px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.btn:hover {
+  background: rgba(45, 50, 108, 0.95);
+  border-color: rgba(123, 224, 255, 0.6);
+}
+
+.btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.btn-dial {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.btn-lock {
+  background: linear-gradient(135deg, #4b38b5 0%, #8b3dc9 100%);
+  border-color: rgba(255, 255, 255, 0.35);
+  letter-spacing: 0.06em;
+  font-weight: 700;
+}
+
+.btn-lock:hover {
+  background: linear-gradient(135deg, #5c46cf 0%, #9f4ce0 100%);
+}
+
+.btn-util {
+  font-size: 0.85rem;
+  padding: 8px 14px;
+  background: rgba(18, 22, 54, 0.72);
+  color: var(--text-sub);
+}
+
+.instructions {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  padding: 14px 18px;
+  backdrop-filter: blur(6px);
+}
+
+.instructions h2 {
+  font-size: 1rem;
+  color: var(--accent-warm);
+  margin-bottom: 8px;
+  letter-spacing: 0.04em;
+}
+
+.instructions ul {
+  list-style: disc;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #e4e0ff;
+}
+
+.instructions code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  color: var(--accent);
+  background: rgba(123, 224, 255, 0.12);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+@media (max-width: 520px) {
+  body {
+    padding: 12px 10px 22px;
+  }
+
+  .app {
+    gap: 11px;
+  }
+
+  .canvas-wrap {
+    border-radius: 14px;
+  }
+
+  .dial-buttons {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .btn-lock {
+    grid-column: 1 / -1;
+    order: -1;
+    padding: 12px;
+    font-size: 1rem;
+  }
+
+  .btn-dial {
+    padding: 10px 6px;
+    font-size: 0.95rem;
+  }
+
+  .instructions {
+    padding: 12px 14px;
+  }
+
+  .instructions ul {
+    font-size: 0.84rem;
+  }
+}
