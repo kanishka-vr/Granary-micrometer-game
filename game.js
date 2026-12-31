@@ -668,69 +668,124 @@
   }
 
   function drawDialDrum() {
-    const drumX = GATE_X;
-    const drumY = 466;
-    const drumW = 460;
-    const drumH = 74;
+    const lvl = currentLevel();
+    const count = lvl.bridges.length;
+    const panelMargin = 20;
+    const gap = 16;
+    const totalW = W - panelMargin * 2 - gap * (count - 1);
+    const panelW = Math.min(360, totalW / count);
+    const startX = (W - (panelW * count + gap * (count - 1))) / 2;
+    const panelY = PANEL_TOP + 12;
+    const panelH = H - PANEL_TOP - 24;
+    const activeIdx = state.selectedDial % count;
 
-    ctx.save();
-    // Housing
-    ctx.fillStyle = "rgba(12, 16, 44, 0.88)";
-    ctx.strokeStyle = "rgba(164, 148, 255, 0.45)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(drumX - drumW / 2, drumY - drumH / 2, drumW, drumH, 16);
-    ctx.fill();
-    ctx.stroke();
+    for (let i = 0; i < count; i++) {
+      const bridge = lvl.bridges[i];
+      const val = state.dial;
+      const ok = Math.abs(val - bridge.targetUm) <= lvl.tolerance;
+      const selected = i === activeIdx;
+      const x = startX + i * (panelW + gap);
 
-    // Clip ticks inside drum
-    ctx.beginPath();
-    ctx.roundRect(drumX - drumW / 2 + 8, drumY - drumH / 2 + 6, drumW - 16, drumH - 12, 12);
-    ctx.clip();
-
-    const pxPerUm = 6.5;
-    for (let v = MIN_UM; v <= MAX_UM; v += 2) {
-      const x = drumX + (v - state.dial) * pxPerUm;
-      if (x < drumX - drumW / 2 - 20 || x > drumX + drumW / 2 + 20) continue;
-      const major = v % 10 === 0;
-      ctx.strokeStyle = major ? "rgba(255,255,255,0.85)" : "rgba(123,224,255,0.38)";
-      ctx.lineWidth = major ? 2 : 1;
+      ctx.save();
+      // Glowing gold border for selected panel
+      if (selected) {
+        ctx.shadowColor = "rgba(255, 209, 102, 0.85)";
+        ctx.shadowBlur = 16;
+      }
+      ctx.fillStyle = "rgba(18, 17, 46, 0.94)";
+      ctx.strokeStyle = selected ? "#ffd166" : "rgba(164, 148, 255, 0.35)";
+      ctx.lineWidth = selected ? 3 : 1.5;
       ctx.beginPath();
-      ctx.moveTo(x, drumY + drumH / 2 - 6);
-      ctx.lineTo(x, drumY + drumH / 2 - (major ? 26 : 16));
+      ctx.roundRect(x, panelY, panelW, panelH, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Header: DIAL number, TARGET value, red/green lamp
+      const cx = x + panelW / 2;
+      ctx.fillStyle = selected ? "#ffd166" : "#c6beff";
+      ctx.font = "bold 12px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`DIAL ${i + 1}`, x + 14, panelY + 20);
+
+      ctx.fillStyle = "#e4e0ff";
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`TARGET ${bridge.targetUm}`, cx, panelY + 20);
+
+      // Red / green lamp
+      ctx.save();
+      ctx.fillStyle = ok ? "#38ef7d" : "#ff4d6d";
+      ctx.shadowColor = ok ? "#38ef7d" : "#ff4d6d";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(x + panelW - 20, panelY + 20, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Brass-rimmed round dial
+      const dialR = Math.min(46, (panelH - 52) / 2);
+      const dialY = panelY + 34 + dialR + 4;
+
+      const faceGrad = ctx.createRadialGradient(cx - dialR * 0.25, dialY - dialR * 0.25, 4, cx, dialY, dialR);
+      faceGrad.addColorStop(0, "#1c1f4a");
+      faceGrad.addColorStop(1, "#0b0d24");
+      ctx.fillStyle = faceGrad;
+      ctx.beginPath();
+      ctx.arc(cx, dialY, dialR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass rim
+      const brass = ctx.createLinearGradient(cx - dialR, dialY - dialR, cx + dialR, dialY + dialR);
+      brass.addColorStop(0, "#f5d782");
+      brass.addColorStop(0.5, "#b5852f");
+      brass.addColorStop(1, "#e7c36a");
+      ctx.strokeStyle = brass;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(cx, dialY, dialR, 0, Math.PI * 2);
       ctx.stroke();
 
-      if (major) {
-        ctx.fillStyle = "rgba(226, 222, 255, 0.85)";
-        ctx.font = "12px ui-monospace, monospace";
-        ctx.textAlign = "center";
-        ctx.fillText(String(v), x, drumY - 12);
+      // Tick marks around 240-degree sweep (-210° to +30°)
+      const startAng = (-210 * Math.PI) / 180;
+      const endAng = (30 * Math.PI) / 180;
+      for (let v = MIN_UM; v <= MAX_UM; v += 10) {
+        const t = (v - MIN_UM) / (MAX_UM - MIN_UM);
+        const ang = startAng + t * (endAng - startAng);
+        const r1 = dialR - 11;
+        const r2 = dialR - 4;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+        ctx.lineWidth = v % 20 === 0 ? 2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ang) * r1, dialY + Math.sin(ang) * r1);
+        ctx.lineTo(cx + Math.cos(ang) * r2, dialY + Math.sin(ang) * r2);
+        ctx.stroke();
       }
+
+      // Red pointer
+      const norm = (val - MIN_UM) / (MAX_UM - MIN_UM);
+      const pAng = startAng + norm * (endAng - startAng);
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 3;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx, dialY);
+      ctx.lineTo(cx + Math.cos(pAng) * (dialR - 10), dialY + Math.sin(pAng) * (dialR - 10));
+      ctx.stroke();
+
+      // Center cap
+      ctx.fillStyle = "#ffd166";
+      ctx.beginPath();
+      ctx.arc(cx, dialY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Current value readout
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${val} µm`, cx, panelY + panelH - 12);
     }
-    ctx.restore();
-
-    // Center needle
-    ctx.strokeStyle = "#ffd166";
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(drumX, drumY - drumH / 2 - 4);
-    ctx.lineTo(drumX, drumY + drumH / 2 + 4);
-    ctx.stroke();
-
-    // Digital readout badge
-    ctx.fillStyle = "#191c4d";
-    ctx.strokeStyle = "#ffd166";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(drumX - 66, drumY - drumH / 2 - 34, 132, 28, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 16px ui-monospace, monospace";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(`${state.dial} µm`, drumX, drumY - drumH / 2 - 20);
   }
 
   function drawHUD() {
