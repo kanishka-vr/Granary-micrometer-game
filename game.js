@@ -962,13 +962,48 @@
       ctx.strokeRect(p.x, p.y, p.w, p.h);
     }
 
-    // Bridges (glow cyan when dial matches target within tolerance)
-    for (const b of lvl.bridges) {
+    // Thin silver bridges with red end caps, dashed amber gap lines, and B1/B2 labels
+    for (let i = 0; i < lvl.bridges.length; i++) {
+      const b = lvl.bridges[i];
       const ok = Math.abs(state.dial - b.targetUm) <= lvl.tolerance;
-      ctx.fillStyle = ok ? "rgba(123, 224, 255, 0.65)" : "rgba(255, 93, 143, 0.35)";
-      ctx.strokeStyle = ok ? "#7be0ff" : "#ff5d8f";
-      ctx.fillRect(b.x, b.y, b.w, b.h);
-      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      const ratio = Math.max(0.15, Math.min(1.08, state.dial / b.targetUm));
+      const drawW = ok ? b.w : b.w * ratio;
+      const barH = 8;
+      const barY = b.y + 2;
+
+      // Dashed amber line below each gap
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = "rgba(255, 193, 77, 0.78)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y + b.h + 10);
+      ctx.lineTo(b.x + b.w, b.y + b.h + 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Bridge label (B1, B2, ...)
+      ctx.fillStyle = ok ? "#e4f0ff" : "#ffd166";
+      ctx.font = "bold 12px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`B${i + 1}`, b.x + b.w / 2, b.y + b.h + 26);
+
+      // Thin silver bridge bar (solid only within tolerance)
+      ctx.save();
+      ctx.globalAlpha = ok ? 1 : 0.42;
+      const silver = ctx.createLinearGradient(b.x, barY, b.x, barY + barH);
+      silver.addColorStop(0, "#f2f6ff");
+      silver.addColorStop(0.5, "#aebad1");
+      silver.addColorStop(1, "#6f7d99");
+      ctx.fillStyle = silver;
+      ctx.fillRect(b.x, barY, drawW, barH);
+
+      // Red end caps
+      ctx.fillStyle = "#ff4d6d";
+      ctx.fillRect(b.x, barY - 2, 7, barH + 4);
+      ctx.fillRect(b.x + drawW - 7, barY - 2, 7, barH + 4);
+      ctx.restore();
     }
 
     // Hoppers
