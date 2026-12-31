@@ -156,6 +156,7 @@
     phaseIndex: 0,
     phaseTimer: 0,
     runTime: 0,
+    debug: false,
     marble: null,
     pods: [],
     particles: [],
@@ -500,6 +501,13 @@
       togglePause();
     } else if (e.code === "KeyR") {
       startGame();
+    } else if (e.code === "KeyG") {
+      const lvl = currentLevel();
+      state.bridgeDials = lvl.bridges.map((b) => b.targetUm);
+      state.dial = state.bridgeDials[state.selectedDial % lvl.bridges.length] ?? state.dial;
+      state.debug = !state.debug;
+      setFeedback(state.debug ? "DEBUG ON: DIALS CALIBRATED" : "DEBUG OFF: DIALS CALIBRATED", "#38ef7d");
+      playTone(740, 0.08, "sine", 0.06);
     }
   });
 
@@ -554,7 +562,7 @@
     state.pulse += dt * 2.5;
     if (state.mode === "ready" || state.mode === "rolling") {
       state.phaseTimer += dt;
-      if (state.phaseTimer >= 2.4) {
+      if (state.phaseTimer >= 3.0) {
         state.phaseTimer = 0;
         state.phaseIndex = (state.phaseIndex + 1) % PHASES.length;
       }
@@ -624,6 +632,27 @@
     m.x += m.vx * dt;
 
     if (!m.falling) {
+      // Smoothly follow platform or calibrated bridge surface height
+      let targetY = null;
+      for (const p of lvl.platforms) {
+        if (m.x >= p.x && m.x <= p.x + p.w) {
+          targetY = p.y - m.r;
+          break;
+        }
+      }
+      if (targetY === null) {
+        for (let i = 0; i < lvl.bridges.length; i++) {
+          const b = lvl.bridges[i];
+          if (m.x >= b.x && m.x <= b.x + b.w) {
+            targetY = b.y + 2 - m.r;
+            break;
+          }
+        }
+      }
+      if (targetY !== null) {
+        m.y += (targetY - m.y) * Math.min(1, dt * 14);
+      }
+
       // Check bridges against their own dial calibration + tolerance
       for (let i = 0; i < lvl.bridges.length; i++) {
         const b = lvl.bridges[i];
@@ -1401,6 +1430,37 @@
       ctx.beginPath();
       ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Debug collision shapes overlay (toggled with G)
+    if (state.debug) {
+      ctx.save();
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
+
+      ctx.strokeStyle = "#38ef7d";
+      for (const p of lvl.platforms) ctx.strokeRect(p.x, p.y, p.w, p.h);
+
+      ctx.strokeStyle = "#7be0ff";
+      for (const b of lvl.bridges) ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+      ctx.strokeStyle = "#ff4d6d";
+      for (const bar of lvl.barriers) ctx.strokeRect(bar.x, bar.y, bar.w, bar.h);
+
+      ctx.strokeStyle = "#ffb703";
+      for (const h of lvl.hoppers) ctx.strokeRect(h.x, h.y, h.w, h.h);
+
+      ctx.strokeStyle = "#a8ffcb";
+      ctx.strokeRect(lvl.exit.x, lvl.exit.y, lvl.exit.w, lvl.exit.h);
+
+      if (state.marble) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.arc(state.marble.x, state.marble.y, state.marble.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }
