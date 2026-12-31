@@ -56,9 +56,7 @@
       barriers: [
         { x: 560, y: 120, w: 18, h: 84, maxGapUm: 72, phase: 2 } // cyan
       ],
-      hoppers: [
-        { x: 76, y: 112, w: 46, h: 48 }
-      ]
+      hoppers: []
     },
     {
       name: "Twin Span",
@@ -82,9 +80,31 @@
         { x: 412, y: 120, w: 18, h: 84, maxGapUm: 60, phase: 0 }, // red
         { x: 722, y: 120, w: 18, h: 84, maxGapUm: 96, phase: 1 }  // amber
       ],
+      hoppers: []
+    },
+    {
+      name: "Auger Mill",
+      tolerance: 6,
+      start: { x: 76, y: 176 },
+      exit: { x: 878, y: 152, w: 54, h: 52 },
+      platforms: [
+        { x: 36, y: 204, w: 190, h: 18 },
+        { x: 430, y: 204, w: 140, h: 18 },
+        { x: 740, y: 204, w: 190, h: 18 }
+      ],
+      bridges: [
+        { x: 226, y: 204, w: 204, h: 16, targetUm: 60 },
+        { x: 570, y: 204, w: 170, h: 16, targetUm: 82 }
+      ],
+      targets: [
+        { x: 328, y: 164, targetUm: 60, label: "60µm" },
+        { x: 655, y: 164, targetUm: 82, label: "82µm" }
+      ],
+      barriers: [
+        { x: 722, y: 120, w: 18, h: 84, maxGapUm: 90, phase: 2 } // cyan
+      ],
       hoppers: [
-        { x: 64, y: 112, w: 46, h: 48 },
-        { x: 467, y: 112, w: 46, h: 48 }
+        { x: 472, y: 204, w: 56, h: 52 }
       ]
     }
   ];
@@ -338,6 +358,22 @@
         }
       }
       updateActionLabel();
+      // Check clogged auger hoppers (disabled in Levels 1 and 2 via empty arrays)
+      if (!m.falling) {
+        for (const h of lvl.hoppers) {
+          if (m.x >= h.x && m.x <= h.x + h.w && m.y + m.r >= h.y) {
+            state.combo = 0;
+            state.lives = 0;
+            state.shake = 9;
+            state.mode = "failed";
+            setFeedback("CLOGGED IN AUGER HOPPER", "#ff5d8f");
+            emitParticles(m.x, m.y, "#ffb703", 18);
+            playTone(110, 0.28, "sawtooth", 0.085);
+            updateActionLabel();
+            return;
+          }
+        }
+      }
     } else {
       resetMarble();
       state.mode = "ready";
@@ -489,6 +525,22 @@
         adjustDial(state.keys.right ? step : -step);
         dialRepeatTimer = state.keys.shift ? 0.05 : 0.045;
       }
+      // Check clogged auger hoppers (disabled in Levels 1 and 2 via empty arrays)
+      if (!m.falling) {
+        for (const h of lvl.hoppers) {
+          if (m.x >= h.x && m.x <= h.x + h.w && m.y + m.r >= h.y) {
+            state.combo = 0;
+            state.lives = 0;
+            state.shake = 9;
+            state.mode = "failed";
+            setFeedback("CLOGGED IN AUGER HOPPER", "#ff5d8f");
+            emitParticles(m.x, m.y, "#ffb703", 18);
+            playTone(110, 0.28, "sawtooth", 0.085);
+            updateActionLabel();
+            return;
+          }
+        }
+      }
     } else {
       dialRepeatTimer = 0;
     }
@@ -549,6 +601,22 @@
               updateActionLabel();
               return;
             }
+          }
+        }
+      }
+      // Check clogged auger hoppers (disabled in Levels 1 and 2 via empty arrays)
+      if (!m.falling) {
+        for (const h of lvl.hoppers) {
+          if (m.x >= h.x && m.x <= h.x + h.w && m.y + m.r >= h.y) {
+            state.combo = 0;
+            state.lives = 0;
+            state.shake = 9;
+            state.mode = "failed";
+            setFeedback("CLOGGED IN AUGER HOPPER", "#ff5d8f");
+            emitParticles(m.x, m.y, "#ffb703", 18);
+            playTone(110, 0.28, "sawtooth", 0.085);
+            updateActionLabel();
+            return;
           }
         }
       }
@@ -1106,10 +1174,11 @@
       ctx.restore();
     }
 
-    // Hoppers
+    // Clogged auger hoppers with rotating screws
     for (const h of lvl.hoppers) {
       ctx.fillStyle = "#22244a";
-      ctx.strokeStyle = "rgba(255, 209, 102, 0.55)";
+      ctx.strokeStyle = "rgba(255, 209, 102, 0.65)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(h.x, h.y);
       ctx.lineTo(h.x + h.w, h.y);
@@ -1118,6 +1187,27 @@
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+
+      // Rotating auger screw lines
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(h.x + 4, h.y + 4);
+      ctx.lineTo(h.x + h.w - 4, h.y + 4);
+      ctx.lineTo(h.x + h.w - 12, h.y + h.h - 4);
+      ctx.lineTo(h.x + 12, h.y + h.h - 4);
+      ctx.closePath();
+      ctx.clip();
+
+      const offset = (state.pulse * 12) % 14;
+      ctx.strokeStyle = "#ffb703";
+      ctx.lineWidth = 2.5;
+      for (let sy = h.y - 14 + offset; sy < h.y + h.h + 14; sy += 14) {
+        ctx.beginPath();
+        ctx.moveTo(h.x, sy);
+        ctx.lineTo(h.x + h.w, sy + 9);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     // Targets
@@ -1138,7 +1228,23 @@
       if (active) {
         ctx.globalAlpha = 0.22;
         ctx.setLineDash([5, 5]);
-      } else {
+        // Check clogged auger hoppers (disabled in Levels 1 and 2 via empty arrays)
+      if (!m.falling) {
+        for (const h of lvl.hoppers) {
+          if (m.x >= h.x && m.x <= h.x + h.w && m.y + m.r >= h.y) {
+            state.combo = 0;
+            state.lives = 0;
+            state.shake = 9;
+            state.mode = "failed";
+            setFeedback("CLOGGED IN AUGER HOPPER", "#ff5d8f");
+            emitParticles(m.x, m.y, "#ffb703", 18);
+            playTone(110, 0.28, "sawtooth", 0.085);
+            updateActionLabel();
+            return;
+          }
+        }
+      }
+    } else {
         ctx.shadowColor = p.color;
         ctx.shadowBlur = 12;
       }
