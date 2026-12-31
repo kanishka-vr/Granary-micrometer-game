@@ -18,7 +18,8 @@
   const H = 540;
   const GATE_X = 480;
   const GATE_HALF = 76;
-  const TRACK_Y = 232;
+  const TRACK_Y = 200;
+  const PANEL_TOP = Math.round(H * (2 / 3)); // 360px - bottom third reserved for dial panels
   const MIN_UM = 20;
   const MAX_UM = 120;
   const STORAGE_KEY = "granary_micrometer_best_v1";
@@ -52,13 +53,13 @@
     // Ignore storage errors
   }
 
-  // Create starfield
-  for (let i = 0; i < 64; i++) {
+  // Create starfield (small stars in upper two-thirds sky)
+  for (let i = 0; i < 88; i++) {
     state.stars.push({
       x: Math.random() * W,
-      y: Math.random() * H,
-      r: 0.7 + Math.random() * 1.8,
-      speed: 8 + Math.random() * 20,
+      y: Math.random() * PANEL_TOP,
+      r: 0.5 + Math.random() * 1.15,
+      speed: 4 + Math.random() * 12,
       alpha: 0.25 + Math.random() * 0.65
     });
   }
@@ -407,45 +408,88 @@
 
   // Drawing helpers
   function drawBackground() {
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, "#050a1f");
-    grad.addColorStop(0.55, "#14103a");
-    grad.addColorStop(1, "#260f47");
+    // Deep indigo night sky
+    const grad = ctx.createLinearGradient(0, 0, 0, PANEL_TOP);
+    grad.addColorStop(0, "#090826");
+    grad.addColorStop(0.6, "#141242");
+    grad.addColorStop(1, "#1e1652");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, W, PANEL_TOP);
 
-    // Subtle nebula glows
-    const g1 = ctx.createRadialGradient(220, 120, 20, 220, 120, 260);
-    g1.addColorStop(0, "rgba(123, 224, 255, 0.12)");
-    g1.addColorStop(1, "rgba(123, 224, 255, 0)");
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, W, H);
-
-    const g2 = ctx.createRadialGradient(760, 410, 30, 760, 410, 290);
-    g2.addColorStop(0, "rgba(199, 125, 255, 0.15)");
-    g2.addColorStop(1, "rgba(199, 125, 255, 0)");
-    ctx.fillStyle = g2;
-    ctx.fillRect(0, 0, W, H);
-
-    // Stars
+    // Small stars
     for (const s of state.stars) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+      ctx.fillStyle = `rgba(235, 240, 255, ${s.alpha})`;
       ctx.beginPath();
       ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Conveyor chute rails
-    ctx.fillStyle = "rgba(10, 14, 38, 0.72)";
-    ctx.fillRect(0, TRACK_Y - 82, W, 164);
+    // Dim orange planet at the top right
+    const px = W - 138;
+    const py = 82;
+    const pr = 42;
+    const planetGlow = ctx.createRadialGradient(px, py, pr * 0.6, px, py, pr * 2.1);
+    planetGlow.addColorStop(0, "rgba(214, 118, 56, 0.22)");
+    planetGlow.addColorStop(1, "rgba(214, 118, 56, 0)");
+    ctx.fillStyle = planetGlow;
+    ctx.beginPath();
+    ctx.arc(px, py, pr * 2.1, 0, Math.PI * 2);
+    ctx.fill();
 
-    ctx.strokeStyle = "rgba(123, 224, 255, 0.22)";
+    const pGrad = ctx.createRadialGradient(px - 14, py - 12, 6, px, py, pr);
+    pGrad.addColorStop(0, "rgba(224, 136, 72, 0.72)");
+    pGrad.addColorStop(0.65, "rgba(150, 74, 38, 0.68)");
+    pGrad.addColorStop(1, "rgba(42, 20, 28, 0.75)");
+    ctx.fillStyle = pGrad;
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Tall dark ringed silo columns
+    const silos = [
+      { x: 64, w: 68, h: 250 },
+      { x: 162, w: 54, h: 195 },
+      { x: 264, w: 80, h: 285 },
+      { x: 626, w: 74, h: 265 },
+      { x: 736, w: 56, h: 210 },
+      { x: 834, w: 68, h: 245 }
+    ];
+    for (const silo of silos) {
+      const sy = PANEL_TOP - silo.h;
+      const sg = ctx.createLinearGradient(silo.x, sy, silo.x + silo.w, sy);
+      sg.addColorStop(0, "#0b0c22");
+      sg.addColorStop(0.45, "#19183a");
+      sg.addColorStop(1, "#090a1b");
+      ctx.fillStyle = sg;
+      ctx.fillRect(silo.x, sy, silo.w, silo.h);
+
+      // Dome cap
+      ctx.beginPath();
+      ctx.ellipse(silo.x + silo.w / 2, sy, silo.w / 2, 10, 0, Math.PI, 0);
+      ctx.fill();
+
+      // Horizontal structural rings
+      ctx.strokeStyle = "rgba(120, 128, 195, 0.22)";
+      ctx.lineWidth = 2;
+      for (let ry = sy + 26; ry < PANEL_TOP - 8; ry += 28) {
+        ctx.beginPath();
+        ctx.moveTo(silo.x - 2, ry);
+        ctx.lineTo(silo.x + silo.w + 2, ry);
+        ctx.stroke();
+      }
+    }
+
+    // Conveyor chute rails (in upper two-thirds)
+    ctx.fillStyle = "rgba(9, 12, 34, 0.72)";
+    ctx.fillRect(0, TRACK_Y - 78, W, 156);
+
+    ctx.strokeStyle = "rgba(123, 224, 255, 0.24)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, TRACK_Y - 82);
-    ctx.lineTo(W, TRACK_Y - 82);
-    ctx.moveTo(0, TRACK_Y + 82);
-    ctx.lineTo(W, TRACK_Y + 82);
+    ctx.moveTo(0, TRACK_Y - 78);
+    ctx.lineTo(W, TRACK_Y - 78);
+    ctx.moveTo(0, TRACK_Y + 78);
+    ctx.lineTo(W, TRACK_Y + 78);
     ctx.stroke();
 
     // Gate zone highlight
@@ -454,17 +498,31 @@
     gateGrad.addColorStop(0.5, "rgba(123, 224, 255, 0.14)");
     gateGrad.addColorStop(1, "rgba(123, 224, 255, 0)");
     ctx.fillStyle = gateGrad;
-    ctx.fillRect(GATE_X - GATE_HALF, TRACK_Y - 82, GATE_HALF * 2, 164);
+    ctx.fillRect(GATE_X - GATE_HALF, TRACK_Y - 78, GATE_HALF * 2, 156);
 
     ctx.setLineDash([6, 6]);
     ctx.strokeStyle = "rgba(123, 224, 255, 0.45)";
     ctx.beginPath();
-    ctx.moveTo(GATE_X - GATE_HALF, TRACK_Y - 82);
-    ctx.lineTo(GATE_X - GATE_HALF, TRACK_Y + 82);
-    ctx.moveTo(GATE_X + GATE_HALF, TRACK_Y - 82);
-    ctx.lineTo(GATE_X + GATE_HALF, TRACK_Y + 82);
+    ctx.moveTo(GATE_X - GATE_HALF, TRACK_Y - 78);
+    ctx.lineTo(GATE_X - GATE_HALF, TRACK_Y + 78);
+    ctx.moveTo(GATE_X + GATE_HALF, TRACK_Y - 78);
+    ctx.lineTo(GATE_X + GATE_HALF, TRACK_Y + 78);
     ctx.stroke();
     ctx.setLineDash([]);
+
+    // Reserved bottom third for dial panels
+    const panelGrad = ctx.createLinearGradient(0, PANEL_TOP, 0, H);
+    panelGrad.addColorStop(0, "#100f2e");
+    panelGrad.addColorStop(1, "#09081b");
+    ctx.fillStyle = panelGrad;
+    ctx.fillRect(0, PANEL_TOP, W, H - PANEL_TOP);
+
+    ctx.strokeStyle = "rgba(164, 148, 255, 0.38)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, PANEL_TOP);
+    ctx.lineTo(W, PANEL_TOP);
+    ctx.stroke();
   }
 
   function drawMicrometerJaws() {
@@ -541,7 +599,7 @@
 
   function drawDialDrum() {
     const drumX = GATE_X;
-    const drumY = 432;
+    const drumY = 466;
     const drumW = 460;
     const drumH = 74;
 
